@@ -14,5 +14,6 @@
   </ItemGroup>
   <ItemGroup>
     <None Update="appsettings.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="img\ePORTAL Tsukiden Logo.png" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

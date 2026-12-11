@@ -3,22 +3,23 @@ namespace TsukidenFinancePortal.Controls;
 
 public static class Theme
 {
-    public static readonly Color Primary = ColorTranslator.FromHtml("#087A18"), Dark = ColorTranslator.FromHtml("#075C13"),
-        Secondary = ColorTranslator.FromHtml("#16852B"), Background = ColorTranslator.FromHtml("#F7F9F7"), Surface = Color.White,
-        Border = ColorTranslator.FromHtml("#E2E8F0"), Text = ColorTranslator.FromHtml("#172B24"),
-        Muted = ColorTranslator.FromHtml("#64748B"), Accent = ColorTranslator.FromHtml("#E66B36");
+    public static readonly Color Primary = ColorTranslator.FromHtml("#76B947"), Dark = ColorTranslator.FromHtml("#5A9638"),
+        Secondary = ColorTranslator.FromHtml("#659F3D"), Background = ColorTranslator.FromHtml("#F6F8F5"), Surface = Color.White,
+        Border = ColorTranslator.FromHtml("#E1E9DE"), Text = ColorTranslator.FromHtml("#26332A"),
+        Muted = ColorTranslator.FromHtml("#738074"), Accent = ColorTranslator.FromHtml("#5A9638"),
+        LightGreen = ColorTranslator.FromHtml("#EAF5E3"), SoftGreen = ColorTranslator.FromHtml("#F3F8EF");
     public static Font F(float size, FontStyle s = FontStyle.Regular) => new("Segoe UI", size, s);
 
     public static void ConfigurePortalWindow(Form form)
     {
         var workingArea = Screen.FromPoint(Cursor.Position).WorkingArea;
-        var width = Math.Max(320, Math.Min(940, workingArea.Width - 40));
-        var height = Math.Max(240, Math.Min(620, workingArea.Height - 80));
+        var width = Math.Max(320, Math.Min(1280, workingArea.Width - 40));
+        var height = Math.Max(240, Math.Min(820, workingArea.Height - 80));
 
         form.StartPosition = FormStartPosition.CenterScreen;
         form.WindowState = FormWindowState.Normal;
         form.ClientSize = new Size(width, height);
-        form.MinimumSize = new Size(Math.Min(780, width), Math.Min(520, height));
+        form.MinimumSize = new Size(Math.Min(900, width), Math.Min(600, height));
     }
 
     public static Button MakeButton(string text, bool primary = true)

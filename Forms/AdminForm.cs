@@ -8,26 +8,57 @@ public class AdminForm : Form
 {
     readonly ResourceService res; readonly AuthService auth; readonly PortalOptions opt;
     readonly Panel content = new() { Dock = DockStyle.Fill, Padding = new Padding(20), BackColor = Theme.Background };
+    readonly Label pageTitle = new() { Text = "Overview", AutoSize = false, Font = Theme.F(18, FontStyle.Bold), ForeColor = Theme.Text, Location = new Point(22, 12), Size = new Size(500, 30) };
+    readonly Label pageDescription = new() { Text = "Finance portal activity and resource totals.", AutoSize = false, Font = Theme.F(9.5f), ForeColor = Theme.Muted, Location = new Point(22, 43), Size = new Size(600, 24) };
+    readonly Dictionary<string, Button> nav = [];
 
     public AdminForm(IServiceProvider sp)
     {
         res = sp.GetRequiredService<ResourceService>(); auth = sp.GetRequiredService<AuthService>(); opt = sp.GetRequiredService<PortalOptions>();
-        Text = "Tsukiden Administrator Portal"; Theme.ConfigurePortalWindow(this); BackColor = Theme.Background;
-        var side = new FlowLayoutPanel { Dock = DockStyle.Left, Width = 220, BackColor = Theme.Dark, FlowDirection = FlowDirection.TopDown, WrapContents = false, Padding = new Padding(0, 16, 0, 0) };
-        side.Controls.Add(new Label { Text = "TSUKIDEN\nAdmin", Font = Theme.F(15, FontStyle.Bold), ForeColor = Color.White, Width = 200, Height = 64, Margin = new Padding(16, 0, 0, 12) });
-        void Add(string t, Func<Task> show) { var b = new Button { Text = t, Width = 220, Height = 44, FlatStyle = FlatStyle.Flat, ForeColor = Color.White, TextAlign = ContentAlignment.MiddleLeft, Padding = new Padding(16, 0, 0, 0), Font = Theme.F(10.5f), Margin = new Padding(0), Cursor = Cursors.Hand }; b.FlatAppearance.BorderSize = 0; b.FlatAppearance.MouseOverBackColor = Theme.Secondary; b.Click += async (_, _) => { content.Controls.Clear(); await show(); }; side.Controls.Add(b); }
+        Text = "eFinance | Tsukiden Administrator Portal"; Theme.ConfigurePortalWindow(this); BackColor = Theme.Background;
+        var side = new Panel { Dock = DockStyle.Left, Width = 232, BackColor = Theme.SoftGreen };
+        var brand = new Panel { Dock = DockStyle.Top, Height = 112, BackColor = Theme.LightGreen };
+        brand.Controls.Add(new Label { Text = "TSUKIDEN", Font = Theme.F(18, FontStyle.Bold), ForeColor = Theme.Dark, AutoSize = true, Location = new Point(20, 17) });
+        brand.Controls.Add(new Label { Text = "FINANCE ADMINISTRATION", Font = Theme.F(8, FontStyle.Bold), ForeColor = Theme.Secondary, AutoSize = true, Location = new Point(22, 50) });
+        var menu = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown, WrapContents = false, Padding = new Padding(0, 16, 0, 0), BackColor = Theme.SoftGreen };
+        void Add(string t, Func<Task> show)
+        {
+            var b = new Button { Text = t, Width = 232, Height = 48, FlatStyle = FlatStyle.Flat, ForeColor = Theme.Text, TextAlign = ContentAlignment.MiddleLeft, Padding = new Padding(22, 0, 0, 0), Font = Theme.F(10), Margin = new Padding(0), Cursor = Cursors.Hand, BackColor = Theme.SoftGreen };
+            b.FlatAppearance.BorderSize = 0; b.FlatAppearance.MouseOverBackColor = Theme.LightGreen;
+            b.Click += async (_, _) => { pageTitle.Text = t; pageDescription.Text = t switch { "Overview" => "Finance portal activity and resource totals.", "User Management" => "Manage employee and administrator access.", "Resource Management" => "Organize the resources employees use.", "Layout Management" => "Choose how resources appear in the employee portal.", _ => "" }; foreach (var (key, item) in nav) { item.BackColor = key == t ? Theme.LightGreen : Theme.SoftGreen; item.ForeColor = key == t ? Theme.Dark : Theme.Text; } content.Controls.Clear(); await show(); };
+            nav[t] = b; menu.Controls.Add(b);
+        }
         Add("Overview", ShowOverview); Add("User Management", ShowUsers); Add("Resource Management", ShowResources); Add("Layout Management", ShowLayouts);
-        Add("Logout", () => { auth.Logout(); Close(); return Task.CompletedTask; });
-        Controls.Add(content); Controls.Add(side);
+        nav["Overview"].BackColor = Theme.LightGreen; nav["Overview"].ForeColor = Theme.Dark;
+        var shell = new Panel { Dock = DockStyle.Fill, BackColor = Theme.Background };
+        var header = new Panel { Dock = DockStyle.Top, Height = 82, BackColor = Theme.Surface };
+        var actions = new FlowLayoutPanel { Dock = DockStyle.Right, Width = 330, FlowDirection = FlowDirection.RightToLeft, WrapContents = false, Padding = new Padding(8, 14, 18, 0), BackColor = Theme.Surface };
+        var logout = Theme.MakeButton("Sign out", false); logout.Height = 40; logout.Click += (_, _) => { auth.Logout(); Close(); };
+        var who = new Label { Text = sp.GetRequiredService<Session>().Current?.FullName ?? "Administrator", AutoSize = true, Font = Theme.F(9.5f, FontStyle.Bold), ForeColor = Theme.Text, Margin = new Padding(12, 12, 8, 0) };
+        actions.Controls.AddRange([logout, who]); header.Controls.AddRange([pageTitle, pageDescription, actions]);
+        shell.Controls.Add(content); shell.Controls.Add(header);
+        side.Controls.Add(menu); side.Controls.Add(brand);
+        Controls.Add(shell); Controls.Add(side);
         Shown += async (_, _) => await ShowOverview();
     }
 
-    static DataGridView Grid() { var g = new DataGridView { Dock = DockStyle.Fill, ReadOnly = true, AllowUserToAddRows = false, RowHeadersVisible = false, BackgroundColor = Theme.Surface, SelectionMode = DataGridViewSelectionMode.FullRowSelect, AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill, MultiSelect = false, EnableHeadersVisualStyles = false }; g.ColumnHeadersDefaultCellStyle.BackColor = Theme.Primary; g.ColumnHeadersDefaultCellStyle.ForeColor = Color.White; return g; }
+    static DataGridView Grid() { var g = new DataGridView { Dock = DockStyle.Fill, ReadOnly = true, AllowUserToAddRows = false, RowHeadersVisible = false, BackgroundColor = Theme.Surface, BorderStyle = BorderStyle.None, GridColor = Theme.Border, SelectionMode = DataGridViewSelectionMode.FullRowSelect, AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill, MultiSelect = false, EnableHeadersVisualStyles = false, RowTemplate = { Height = 36 } }; g.ColumnHeadersDefaultCellStyle.BackColor = Theme.LightGreen; g.ColumnHeadersDefaultCellStyle.ForeColor = Theme.Dark; g.ColumnHeadersDefaultCellStyle.Font = Theme.F(9.5f, FontStyle.Bold); g.DefaultCellStyle.Font = Theme.F(9.5f); g.DefaultCellStyle.SelectionBackColor = Theme.LightGreen; g.DefaultCellStyle.SelectionForeColor = Theme.Text; return g; }
     static FlowLayoutPanel Bar(params Control[] c) { var f = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, WrapContents = true, Padding = new Padding(0, 0, 0, 8) }; f.Controls.AddRange(c); return f; }
 
     async Task ShowOverview()
     {
         var all = await res.GetAsync(null, activeOnly: false); var users = await auth.ListUsersAsync();
+        var cards = new FlowLayoutPanel { Dock = DockStyle.Top, Height = 136, WrapContents = true, BackColor = Theme.Background, Padding = new Padding(0, 4, 0, 8) };
+        void AddStat(string value, string caption)
+        {
+            var card = new RoundedPanel { Size = new Size(200, 102), Margin = new Padding(0, 0, 12, 8), Padding = new Padding(14), Radius = 12 };
+            card.Controls.Add(new Label { Text = value, Font = Theme.F(22, FontStyle.Bold), ForeColor = Theme.Dark, AutoSize = true, Location = new Point(14, 14) });
+            card.Controls.Add(new Label { Text = caption, Font = Theme.F(9), ForeColor = Theme.Muted, AutoSize = true, Location = new Point(15, 56) }); cards.Controls.Add(card);
+        }
+        AddStat(users.Count.ToString(), "Employees and admins"); AddStat(all.Count(a => a.ResourceType == "Link").ToString(), "Web applications");
+        AddStat(all.Count(a => a.ResourceType == "DesktopApp").ToString(), "Desktop applications"); AddStat(all.Count(a => a.ResourceType == "Folder").ToString(), "Shared folders");
+        AddStat(all.Count(a => a.ResourceType == "File").ToString(), "Documents");
+        content.Controls.Add(cards);
         content.Controls.Add(new Label { Dock = DockStyle.Top, Height = 120, Font = Theme.F(14), ForeColor = Theme.Text,
             Text = $"Users: {users.Count}   (active {users.Count(u => u.IsActive)})\nResources: {all.Count}   Links {all.Count(a => a.ResourceType == "Link")} · Desktop apps {all.Count(a => a.ResourceType == "DesktopApp")} · Files {all.Count(a => a.ResourceType == "File")} · Folders {all.Count(a => a.ResourceType == "Folder")}" });
     }
@@ -55,9 +86,10 @@ public class AdminForm : Form
     async Task ShowResources()
     {
         var g = Grid();
+        var q = new TextBox { Width = 210, PlaceholderText = "Search resources...", Font = Theme.F(10.5f) };
         var add = Theme.MakeButton("Add"); var edit = Theme.MakeButton("Edit", false); var del = Theme.MakeButton("Delete", false); var tog = Theme.MakeButton("Activate / Deactivate", false); var up = Theme.MakeButton("Upload file...", false);
         List<AppResource> data = [];
-        async Task Reload() { data = await res.GetAsync(null, activeOnly: false); g.DataSource = data.Select(a => new { a.AppId, a.Name, a.ResourceType, a.Category, a.Path, a.IsActive, a.DisplayOrder }).ToList(); }
+        async Task Reload() { data = await res.GetAsync(null, q.Text, activeOnly: false); g.DataSource = data.Select(a => new { a.AppId, a.Name, a.ResourceType, a.Category, a.Path, a.IsActive, a.DisplayOrder }).ToList(); }
         AppResource? Sel() => g.CurrentRow == null ? null : data.FirstOrDefault(a => a.AppId == (int)g.CurrentRow.Cells["AppId"].Value);
         async Task Edit(AppResource a)
         {
@@ -72,7 +104,8 @@ public class AdminForm : Form
         del.Click += async (_, _) => { if (Sel() is { } a && MessageBox.Show($"Delete '{a.Name}'?", "Confirm", MessageBoxButtons.YesNo) == DialogResult.Yes) { await res.DeleteAsync(a.AppId); await Reload(); } };
         tog.Click += async (_, _) => { if (Sel() is { } a) { a.IsActive = !a.IsActive; await res.SaveAsync(a); await Reload(); } };
         up.Click += async (_, _) => { using var o = new OpenFileDialog(); if (o.ShowDialog() != DialogResult.OK) return; var err = await res.UploadFileAsync(o.FileName, Path.GetFileNameWithoutExtension(o.FileName), "Documents"); if (err != null) MessageBox.Show(err); await Reload(); };
-        content.Controls.Add(g); content.Controls.Add(Bar(add, edit, del, tog, up)); await Reload();
+        q.TextChanged += async (_, _) => await Reload();
+        content.Controls.Add(g); content.Controls.Add(Bar(add, edit, del, tog, up, q)); await Reload();
     }
 
     async Task ShowLayouts()
