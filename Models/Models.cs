@@ -5,7 +5,7 @@ public class User
 {
     public int UserId { get; set; }
     public string Username { get; set; } = "";
-    /// <summary>Stores a salted PBKDF2 hash (not plaintext). See README note.</summary>
+    /// <summary>Stores the user's password in plaintext.</summary>
     public string Password { get; set; } = "";
     public string FullName { get; set; } = "";
     public string Role { get; set; } = "Employee"; // Employee | Administrator

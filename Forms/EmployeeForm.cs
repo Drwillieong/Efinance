@@ -16,9 +16,9 @@ public class EmployeeForm : Form
     public EmployeeForm(IServiceProvider sp)
     {
         res = sp.GetRequiredService<ResourceService>(); auth = sp.GetRequiredService<AuthService>(); session = sp.GetRequiredService<Session>();
-        Text = "Tsukiden Finance Application Portal"; WindowState = FormWindowState.Maximized; MinimumSize = new Size(900, 600); BackColor = Theme.Background;
+        Text = "Tsukiden Finance Application Portal"; Theme.ConfigurePortalWindow(this); BackColor = Theme.Background;
 
-        var top = new FlowLayoutPanel { Dock = DockStyle.Top, Height = 64, BackColor = Theme.Surface, Padding = new Padding(16, 10, 16, 6), WrapContents = false };
+        var top = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, BackColor = Theme.Surface, Padding = new Padding(16, 10, 16, 6), WrapContents = true };
         top.Controls.Add(new Label { Text = "TSUKIDEN", Font = Theme.F(16, FontStyle.Bold), ForeColor = Theme.Primary, AutoSize = true, Margin = new Padding(0, 6, 24, 0) });
         foreach (var n in new[] { "Overview", "Apps", "Folders", "Files", "Desktop Apps", "Favorites" })
         {

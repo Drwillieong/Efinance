@@ -9,6 +9,18 @@ public static class Theme
         Muted = ColorTranslator.FromHtml("#64748B"), Accent = ColorTranslator.FromHtml("#E66B36");
     public static Font F(float size, FontStyle s = FontStyle.Regular) => new("Segoe UI", size, s);
 
+    public static void ConfigurePortalWindow(Form form)
+    {
+        var workingArea = Screen.FromPoint(Cursor.Position).WorkingArea;
+        var width = Math.Max(320, Math.Min(940, workingArea.Width - 40));
+        var height = Math.Max(240, Math.Min(620, workingArea.Height - 80));
+
+        form.StartPosition = FormStartPosition.CenterScreen;
+        form.WindowState = FormWindowState.Normal;
+        form.ClientSize = new Size(width, height);
+        form.MinimumSize = new Size(Math.Min(780, width), Math.Min(520, height));
+    }
+
     public static Button MakeButton(string text, bool primary = true)
     {
         var b = new Button { Text = text, AutoSize = true, MinimumSize = new Size(90, 40), FlatStyle = FlatStyle.Flat, Font = F(10),

@@ -12,7 +12,7 @@ public class AdminForm : Form
     public AdminForm(IServiceProvider sp)
     {
         res = sp.GetRequiredService<ResourceService>(); auth = sp.GetRequiredService<AuthService>(); opt = sp.GetRequiredService<PortalOptions>();
-        Text = "Tsukiden Administrator Portal"; WindowState = FormWindowState.Maximized; MinimumSize = new Size(1000, 650); BackColor = Theme.Background;
+        Text = "Tsukiden Administrator Portal"; Theme.ConfigurePortalWindow(this); BackColor = Theme.Background;
         var side = new FlowLayoutPanel { Dock = DockStyle.Left, Width = 220, BackColor = Theme.Dark, FlowDirection = FlowDirection.TopDown, WrapContents = false, Padding = new Padding(0, 16, 0, 0) };
         side.Controls.Add(new Label { Text = "TSUKIDEN\nAdmin", Font = Theme.F(15, FontStyle.Bold), ForeColor = Color.White, Width = 200, Height = 64, Margin = new Padding(16, 0, 0, 12) });
         void Add(string t, Func<Task> show) { var b = new Button { Text = t, Width = 220, Height = 44, FlatStyle = FlatStyle.Flat, ForeColor = Color.White, TextAlign = ContentAlignment.MiddleLeft, Padding = new Padding(16, 0, 0, 0), Font = Theme.F(10.5f), Margin = new Padding(0), Cursor = Cursors.Hand }; b.FlatAppearance.BorderSize = 0; b.FlatAppearance.MouseOverBackColor = Theme.Secondary; b.Click += async (_, _) => { content.Controls.Clear(); await show(); }; side.Controls.Add(b); }
@@ -23,7 +23,7 @@ public class AdminForm : Form
     }
 
     static DataGridView Grid() { var g = new DataGridView { Dock = DockStyle.Fill, ReadOnly = true, AllowUserToAddRows = false, RowHeadersVisible = false, BackgroundColor = Theme.Surface, SelectionMode = DataGridViewSelectionMode.FullRowSelect, AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill, MultiSelect = false, EnableHeadersVisualStyles = false }; g.ColumnHeadersDefaultCellStyle.BackColor = Theme.Primary; g.ColumnHeadersDefaultCellStyle.ForeColor = Color.White; return g; }
-    static FlowLayoutPanel Bar(params Control[] c) { var f = new FlowLayoutPanel { Dock = DockStyle.Top, Height = 54, WrapContents = false }; f.Controls.AddRange(c); return f; }
+    static FlowLayoutPanel Bar(params Control[] c) { var f = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, WrapContents = true, Padding = new Padding(0, 0, 0, 8) }; f.Controls.AddRange(c); return f; }
 
     async Task ShowOverview()
     {
@@ -99,7 +99,7 @@ public class AdminForm : Form
         foreach (var c in new[] { desc, img, cat }) c.CheckedChanged += (_, _) => Preview();
         save.Click += async (_, _) => { Preview(); await res.SaveLayoutAsync(cur); MessageBox.Show("Layout saved. Employees see it on next refresh/navigation."); };
         Label L(string t) => new() { Text = t, AutoSize = true, Margin = new Padding(8, 10, 2, 0) };
-        var bar = new FlowLayoutPanel { Dock = DockStyle.Top, Height = 90, WrapContents = true };
+        var bar = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, WrapContents = true, Padding = new Padding(0, 0, 0, 8) };
         bar.Controls.AddRange([L("Section"), section, L("Mode"), mode, L("Density"), density, L("Sort"), sort, L("Columns"), cols, L("Tile"), tile, L("Spacing"), gap, desc, img, cat, save]);
         content.Controls.Add(preview); content.Controls.Add(bar); section.SelectedIndex = 0;
     }

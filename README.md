@@ -2,5 +2,4 @@
 Run: set the connection string in appsettings.json, then `dotnet run`. The DB is created on first start.
 Seed logins: admin / employee, password `ChangeMe!123` (change immediately).
 
-**Password storage:** the spec asked for plaintext as an initial approach. This project instead stores salted PBKDF2
-hashes in the `Password` column, because plaintext storage is a known security risk. Passwords are never displayed or logged.
+**Password storage:** passwords are stored as plaintext in the `Password` column, as requested, so they can be read directly in the database.

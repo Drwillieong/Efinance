@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using System.Security.Cryptography;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using TsukidenFinancePortal.Data;
@@ -10,28 +9,13 @@ public class Session { public User? Current { get; set; } public bool IsAdmin =>
 
 public class AuthService(IDbContextFactory<PortalDbContext> f, Session session)
 {
-    public static string Hash(string p)
-    {
-        var salt = RandomNumberGenerator.GetBytes(16);
-        var h = Rfc2898DeriveBytes.Pbkdf2(p, salt, 100_000, HashAlgorithmName.SHA256, 32);
-        return Convert.ToBase64String(salt) + "." + Convert.ToBase64String(h);
-    }
-    static bool Verify(string p, string stored)
-    {
-        var parts = stored.Split('.');
-        if (parts.Length != 2) return false;
-        var salt = Convert.FromBase64String(parts[0]);
-        var expected = Convert.FromBase64String(parts[1]);
-        return CryptographicOperations.FixedTimeEquals(expected, Rfc2898DeriveBytes.Pbkdf2(p, salt, 100_000, HashAlgorithmName.SHA256, 32));
-    }
-
     public async Task<(bool ok, string message)> LoginAsync(string username, string password)
     {
         await using var db = await f.CreateDbContextAsync();
         var u = await db.Users.FirstOrDefaultAsync(x => x.Username == username);
         if (u == null) return (false, "Invalid username or password.");
         if (u.LockoutUntil > DateTime.UtcNow) return (false, "Too many attempts. Try again in a few minutes.");
-        if (!Verify(password, u.Password))
+        if (!string.Equals(password, u.Password, StringComparison.Ordinal))
         {
             u.FailedAttempts++;
             if (u.FailedAttempts >= 5) { u.LockoutUntil = DateTime.UtcNow.AddMinutes(5); u.FailedAttempts = 0; }
@@ -70,7 +54,7 @@ public class AuthService(IDbContextFactory<PortalDbContext> f, Session session)
         }
         else u = await db.Users.FindAsync(id) ?? throw new InvalidOperationException();
         u.Username = username.Trim(); u.FullName = fullName.Trim(); u.Role = role; u.UpdatedAt = DateTime.UtcNow;
-        if (!string.IsNullOrEmpty(newPassword)) { if (newPassword.Length < 8) return "Password must be at least 8 characters."; u.Password = Hash(newPassword); }
+        if (!string.IsNullOrEmpty(newPassword)) { if (newPassword.Length < 8) return "Password must be at least 8 characters."; u.Password = newPassword; }
         await db.SaveChangesAsync(); return null;
     }
     public async Task SetActiveAsync(int id, bool active)

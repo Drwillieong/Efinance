@@ -56,8 +56,8 @@ public class PortalDbContext(DbContextOptions<PortalDbContext> o) : DbContext(o)
         if (!await db.Users.AnyAsync())
         {
             // Initial admin; change the password immediately after first login.
-            db.Users.Add(new User { Username = "admin", FullName = "Administrator", Role = "Administrator", Password = AuthService.Hash("ChangeMe!123") });
-            db.Users.Add(new User { Username = "employee", FullName = "Sample Employee", Role = "Employee", Password = AuthService.Hash("ChangeMe!123") });
+            db.Users.Add(new User { Username = "admin", FullName = "Administrator", Role = "Administrator", Password = "admin123" });
+            db.Users.Add(new User { Username = "kevin", FullName = "Employee", Role = "Employee", Password = "admin123" });
         }
         if (!await db.Apps.AnyAsync())
         {
