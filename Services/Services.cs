@@ -75,6 +75,8 @@ public class PortalOptions
 
 public class ResourceService(IDbContextFactory<PortalDbContext> f, Session session, PortalOptions opt)
 {
+    // Network shares that are always approved for desktop apps. Add more here if needed.
+    static readonly string[] CompanyShares = [@"\\192.168.0.66\System"];
     public static readonly string[] Types = ["Link", "DesktopApp", "File", "Folder"];
     public static string TypeFor(string section) => section switch { "Apps" => "Link", "Folders" => "Folder", "Files" => "File", "DesktopApps" => "DesktopApp", _ => "Link" };
 
@@ -111,7 +113,8 @@ public class ResourceService(IDbContextFactory<PortalDbContext> f, Session sessi
                 break;
             case "DesktopApp":
                 if (!r.Path.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) return "Desktop apps must be .exe files.";
-                if (!IsUnderAllowedRoot(r.Path)) return "Executable is outside the approved folders (see AllowedExecutableRoots).";
+                if (!IsUnderAllowedRoot(r.Path) && !IsUnderManagedRoot(r.Path))
+                    return "Executable is outside the approved folders.\n\nApproved:\n" + string.Join("\n", ApprovedRoots());
                 break;
             case "File":
                 var ext = System.IO.Path.GetExtension(r.Path).ToLowerInvariant();
@@ -121,11 +124,20 @@ public class ResourceService(IDbContextFactory<PortalDbContext> f, Session sessi
         }
         return null;
     }
+    IEnumerable<string> ApprovedRoots() => CompanyShares.Concat(opt.AllowedExecutableRoots).Where(r => !string.IsNullOrWhiteSpace(r));
+
     bool IsUnderAllowedRoot(string path)
     {
         var full = System.IO.Path.GetFullPath(path);
-        return opt.AllowedExecutableRoots.Any(root => full.StartsWith(System.IO.Path.GetFullPath(root).TrimEnd('\\') + "\\", StringComparison.OrdinalIgnoreCase));
+        return ApprovedRoots().Any(root => full.StartsWith(System.IO.Path.GetFullPath(root).TrimEnd('\\') + "\\", StringComparison.OrdinalIgnoreCase));
     }
+    bool IsUnderManagedRoot(string path)
+    {
+        if (string.IsNullOrWhiteSpace(opt.FileStorageRoot)) return false;
+        var root = System.IO.Path.GetFullPath(System.IO.Path.Combine(opt.FileStorageRoot, "Applications")) + System.IO.Path.DirectorySeparatorChar;
+        return System.IO.Path.GetFullPath(path).StartsWith(root, StringComparison.OrdinalIgnoreCase);
+    }
+
     public string? Launch(AppResource r)
     {
         try
@@ -136,7 +148,7 @@ public class ResourceService(IDbContextFactory<PortalDbContext> f, Session sessi
                 case "Link": Process.Start(new ProcessStartInfo(r.Path) { UseShellExecute = true }); break;
                 case "DesktopApp":
                     if (!File.Exists(r.Path)) return "Executable not found.";
-                    Process.Start(new ProcessStartInfo(r.Path) { UseShellExecute = false }); break;
+                    Process.Start(new ProcessStartInfo(r.Path) { UseShellExecute = true, WorkingDirectory = System.IO.Path.GetDirectoryName(r.Path)! }); break;
                 case "File":
                     if (!File.Exists(r.Path)) return "File not found or not accessible.";
                     Process.Start(new ProcessStartInfo(r.Path) { UseShellExecute = true }); break; // default installed app
