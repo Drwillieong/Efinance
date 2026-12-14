@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.ComponentModel;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using TsukidenFinancePortal.Data;
@@ -75,8 +76,6 @@ public class PortalOptions
 
 public class ResourceService(IDbContextFactory<PortalDbContext> f, Session session, PortalOptions opt)
 {
-    // Network shares that are always approved for desktop apps. Add more here if needed.
-    static readonly string[] CompanyShares = [@"\\192.168.0.66\System"];
     public static readonly string[] Types = ["Link", "DesktopApp", "File", "Folder"];
 
     public async Task<List<AppResource>> GetAsync(string? type, string? search = null, bool activeOnly = true)
@@ -112,12 +111,42 @@ public class ResourceService(IDbContextFactory<PortalDbContext> f, Session sessi
         }
         return null;
     }
-    IEnumerable<string> ApprovedRoots() => CompanyShares.Concat(opt.AllowedExecutableRoots).Where(r => !string.IsNullOrWhiteSpace(r));
+    IEnumerable<string> ApprovedRoots() => opt.AllowedExecutableRoots.Where(r => !string.IsNullOrWhiteSpace(r));
 
     bool IsUnderAllowedRoot(string path)
     {
-        var full = System.IO.Path.GetFullPath(path);
-        return ApprovedRoots().Any(root => full.StartsWith(System.IO.Path.GetFullPath(root).TrimEnd('\\') + "\\", StringComparison.OrdinalIgnoreCase));
+        try
+        {
+            var fullPath = Path.GetFullPath(path);
+            return ApprovedRoots().Any(root =>
+            {
+                try
+                {
+                    var fullRoot = Path.GetFullPath(root);
+                    var rootPrefix = Path.EndsInDirectorySeparator(fullRoot)
+                        ? fullRoot
+                        : fullRoot + Path.DirectorySeparatorChar;
+                    return fullPath.StartsWith(rootPrefix, StringComparison.OrdinalIgnoreCase);
+                }
+                catch (ArgumentException)
+                {
+                    // Ignore a malformed configured root; other valid roots still apply.
+                    return false;
+                }
+                catch (NotSupportedException)
+                {
+                    return false;
+                }
+            });
+        }
+        catch (ArgumentException)
+        {
+            return false;
+        }
+        catch (NotSupportedException)
+        {
+            return false;
+        }
     }
     bool IsUnderManagedRoot(string path)
     {
@@ -135,18 +164,54 @@ public class ResourceService(IDbContextFactory<PortalDbContext> f, Session sessi
             {
                 case "Link": Process.Start(new ProcessStartInfo(r.Path) { UseShellExecute = true }); break;
                 case "DesktopApp":
-                    if (!File.Exists(r.Path)) return "Executable not found.";
-                    Process.Start(new ProcessStartInfo(r.Path) { UseShellExecute = true, WorkingDirectory = System.IO.Path.GetDirectoryName(r.Path)! }); break;
+                    // File.Exists can block on an unavailable UNC share, so do the I/O
+                    // on a worker and stop waiting after two seconds.
+                    var existsCheck = Task.Run(() => File.Exists(r.Path));
+                    if (!existsCheck.Wait(TimeSpan.FromSeconds(2)))
+                        return "The network location is taking too long to respond. Check your network connection and try again.";
+                    if (!existsCheck.GetAwaiter().GetResult())
+                        return "The application could not be found or accessed. Check that the network location is available and that you have permission to open it.";
+
+                    var startInfo = new ProcessStartInfo
+                    {
+                        FileName = r.Path,
+                        WorkingDirectory = System.IO.Path.GetDirectoryName(System.IO.Path.GetFullPath(r.Path))!,
+                        UseShellExecute = false
+                    };
+                    // This affects only this child process and any children it starts.
+                    // Direct process creation above avoids the ShellExecute zone prompt.
+                    startInfo.Environment["SEE_MASK_NOZONECHECKS"] = "1";
+                    Process.Start(startInfo);
+                    break;
                 case "File":
-                    if (!File.Exists(r.Path)) return "File not found or not accessible.";
+                    if (!File.Exists(r.Path)) return "The file could not be found or accessed. Check that the location is available and that you have permission to open it.";
                     Process.Start(new ProcessStartInfo(r.Path) { UseShellExecute = true }); break; // default installed app
                 case "Folder":
-                    if (!Directory.Exists(r.Path)) return "Folder not found or not accessible.";
-                    Process.Start(new ProcessStartInfo("explorer.exe", $"\"{r.Path}\"") { UseShellExecute = false }); break;
+                    if (!Directory.Exists(r.Path)) return "The folder could not be found or accessed. Check that the location is available and that you have permission to open it.";
+                    Process.Start(new ProcessStartInfo(r.Path) { UseShellExecute = true }); break;
             }
             return null;
         }
-        catch (Exception ex) { return ex.Message; }
+        catch (Exception ex) when (ex is UnauthorizedAccessException || ex is Win32Exception || ex is IOException)
+        {
+            var code = ex switch
+            {
+                Win32Exception win32 => win32.NativeErrorCode,
+                _ => ex.HResult & 0xFFFF
+            };
+            return code switch
+            {
+                5 => "Access was denied. Check that you have permission to open this resource.",
+                2 or 3 => "The file or path could not be found. Check that the location is available.",
+                53 or 64 or 67 or 121 or 1231 => "The network location is unavailable. Check your network connection and try again.",
+                _ when ex is UnauthorizedAccessException => "Access was denied. Check that you have permission to open this resource.",
+                _ => "Windows could not open this resource. Check that it exists and that you have permission to access it."
+            };
+        }
+        catch (Exception)
+        {
+            return "Windows could not open this resource. Check that it exists and that you have permission to access it.";
+        }
     }
 
     // ---- admin CRUD ----

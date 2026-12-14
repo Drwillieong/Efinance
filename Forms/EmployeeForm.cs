@@ -25,8 +25,9 @@ public class EmployeeForm : Form
     readonly Button cardsView = MakeSegment("Cards");
     readonly Button tableView = MakeSegment("Table");
     readonly System.Windows.Forms.Timer debounce = new() { Interval = 250 };
+    readonly LoadingOverlay loading = new() { Dock = DockStyle.Fill, Visible = false };
     string current = "Apps"; string viewMode = "Card";
-    int loadId;
+    int loadId, loadingOperations;
     readonly Label pageTitle = new() { AutoSize = false, Height = 36, Font = Theme.F(19, FontStyle.Bold), ForeColor = Theme.Text, Dock = DockStyle.Top };
     readonly Label pageHint = new() { AutoSize = false, Height = 24, Font = Theme.F(9.5f), ForeColor = Theme.Muted, Dock = DockStyle.Top };
 
@@ -141,8 +142,11 @@ public class EmployeeForm : Form
 
         // ================= WORKSPACE =================
         var workspace = new Panel { Dock = DockStyle.Fill, Padding = new Padding(26, 20, 26, 18), BackColor = Theme.Background };
+        var resourceHost = new Panel { Dock = DockStyle.Fill, BackColor = Theme.Background };
+        resourceHost.Controls.Add(browser);
+        resourceHost.Controls.Add(loading);
         var spacer = new Panel { Dock = DockStyle.Top, Height = 14, BackColor = Theme.Background };
-        workspace.Controls.Add(browser);
+        workspace.Controls.Add(resourceHost);
         workspace.Controls.Add(spacer);
         workspace.Controls.Add(pageHeader);
 
@@ -158,7 +162,7 @@ public class EmployeeForm : Form
         Controls.Add(brand);
 
         // ================= Events (unchanged behaviour) =================
-        browser.OpenRequested += r => { if (res.Launch(r) is { } err) MessageBox.Show(err, "Cannot open", MessageBoxButtons.OK, MessageBoxIcon.Warning); };
+        browser.OpenRequested += async r => await OpenResourceAsync(r);
         browser.SizeOf = r => r.ResourceType == "File" && File.Exists(r.Path) ? $"{new FileInfo(r.Path).Length / 1024.0:N0} KB" : "";
         Shown += async (_, _) => await LoadAsync();
     }
@@ -166,14 +170,28 @@ public class EmployeeForm : Form
     async Task LoadAsync()
     {
         var id = ++loadId; // ignore stale results if the user types/clicks quickly
+        BeginLoading();
 
         foreach (var (k, n) in nav) { n.Active = k == current; n.Invalidate(); }
         SetSegment(cardsView, viewMode == "Card");
         SetSegment(tableView, viewMode == "Table");
         pageTitle.Text = current switch { "Apps" => "Applications", "Files" => "Files & Folders", _ => current };
 
-        var all = await res.GetAsync(null, search.Text);
-        if (id != loadId) return;
+        List<AppResource> all;
+        try
+        {
+            all = await res.GetAsync(null, search.Text);
+        }
+        catch
+        {
+            EndLoading();
+            throw;
+        }
+        if (id != loadId)
+        {
+            EndLoading();
+            return;
+        }
 
         var items = current switch
         {
@@ -185,6 +203,35 @@ public class EmployeeForm : Form
             ? $"{items.Count} {noun}{(items.Count == 1 ? "" : "s")} available · Select one to open it"
             : $"{items.Count} result{(items.Count == 1 ? "" : "s")} for “{search.Text.Trim()}”";
         browser.Render(items, viewMode == "Table" ? ResourceViewPreset.Table : ResourceViewPreset.Cards);
+        EndLoading();
+    }
+
+    async Task OpenResourceAsync(AppResource resource)
+    {
+        BeginLoading();
+        try
+        {
+            var err = await Task.Run(() => res.Launch(resource));
+            if (err is not null)
+                MessageBox.Show(err, "Cannot open", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        }
+        finally
+        {
+            EndLoading();
+        }
+    }
+
+    void BeginLoading()
+    {
+        loadingOperations++;
+        loading.Visible = true;
+        loading.BringToFront();
+    }
+
+    void EndLoading()
+    {
+        if (loadingOperations > 0) loadingOperations--;
+        loading.Visible = loadingOperations > 0;
     }
 
     // ---------- helpers ----------
@@ -206,6 +253,44 @@ public class EmployeeForm : Form
         b.BackColor = active ? Theme.Primary : Theme.Surface;
         b.ForeColor = active ? Color.White : Theme.Text;
         b.FlatAppearance.MouseOverBackColor = active ? Theme.Primary : Theme.SoftGreen;
+    }
+
+    sealed class LoadingOverlay : Panel
+    {
+        readonly System.Windows.Forms.Timer animation = new() { Interval = 30 };
+        int angle;
+
+        public LoadingOverlay()
+        {
+            BackColor = Theme.Background;
+            SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer, true);
+            animation.Tick += (_, _) => { angle = (angle + 8) % 360; Invalidate(); };
+            VisibleChanged += (_, _) =>
+            {
+                if (Visible) animation.Start();
+                else animation.Stop();
+            };
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            base.OnPaint(e);
+            e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+            const int diameter = 38;
+            var ring = new Rectangle((Width - diameter) / 2, (Height - diameter) / 2 - 18, diameter, diameter);
+            using (var track = new Pen(Theme.SoftGreen, 4)) e.Graphics.DrawEllipse(track, ring);
+            using (var arc = new Pen(Theme.Primary, 4) { StartCap = LineCap.Round, EndCap = LineCap.Round })
+                e.Graphics.DrawArc(arc, ring, angle, 105);
+
+            TextRenderer.DrawText(e.Graphics, "Loading...", Theme.F(10), new Rectangle(0, ring.Bottom + 10, Width, 24),
+                Theme.Muted, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing) animation.Dispose();
+            base.Dispose(disposing);
+        }
     }
 
     /// <summary>Sidebar navigation row: rounded pill, filled when active, soft highlight on hover.</summary>
