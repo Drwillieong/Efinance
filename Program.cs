@@ -16,11 +16,13 @@ static class Program
         ApplicationConfiguration.Initialize();
         var cfg = new ConfigurationBuilder().SetBasePath(AppContext.BaseDirectory).AddJsonFile("appsettings.json").Build();
         var sc = new ServiceCollection();
+        sc.AddSingleton<IConfiguration>(cfg);
         sc.AddDbContextFactory<PortalDbContext>(o => o.UseSqlServer(cfg.GetConnectionString("DefaultConnection")));
         sc.AddSingleton(cfg.GetSection("Portal").Get<PortalOptions>() ?? new PortalOptions());
         sc.AddSingleton<Session>();
         sc.AddSingleton<AuthService>();
         sc.AddSingleton<ResourceService>();
+        sc.AddTransient<HanaQueryService>();
         Services = sc.BuildServiceProvider();
 
         try

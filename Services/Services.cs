@@ -1,12 +1,37 @@
 using System.Diagnostics;
 using System.ComponentModel;
+using System.Data;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using TsukidenFinancePortal.Data;
 using TsukidenFinancePortal.Models;
+using Sap.Data.Hana;
 namespace TsukidenFinancePortal.Services;
 
 public class Session { public User? Current { get; set; } public bool IsAdmin => Current?.Role == "Administrator"; }
+
+/// <summary>Runs parameterized queries against SAP HANA independently of the portal's SQL Server store.</summary>
+public sealed class HanaQueryService(IConfiguration configuration)
+{
+    public async Task<DataTable> QueryAsync(string sql, params object?[] parameters)
+    {
+        var connectionString = configuration.GetConnectionString("Hana");
+        if (string.IsNullOrWhiteSpace(connectionString))
+            throw new InvalidOperationException("ConnectionStrings:Hana is missing from appsettings.json.");
+
+        await using var connection = new HanaConnection(connectionString);
+        await connection.OpenAsync();
+
+        await using var command = new HanaCommand(sql, connection);
+        foreach (var value in parameters)
+            command.Parameters.Add(new HanaParameter { Value = value ?? DBNull.Value });
+
+        await using var reader = await command.ExecuteReaderAsync();
+        var result = new DataTable();
+        result.Load(reader);
+        return result;
+    }
+}
 
 public class AuthService(IDbContextFactory<PortalDbContext> f, Session session)
 {
