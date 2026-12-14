@@ -28,25 +28,6 @@ CREATE TABLE AppResources (
     CreatedAt DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME()
 );
 
--- 3. UserFavorites table
-CREATE TABLE UserFavorites (
-    UserId INT NOT NULL,
-    AppId INT NOT NULL,
-
-    CONSTRAINT PK_UserFavorites
-        PRIMARY KEY (UserId, AppId),
-
-    CONSTRAINT FK_UserFavorites_Users
-        FOREIGN KEY (UserId)
-        REFERENCES Users(UserId)
-        ON DELETE CASCADE,
-
-    CONSTRAINT FK_UserFavorites_AppResources
-        FOREIGN KEY (AppId)
-        REFERENCES AppResources(AppId)
-        ON DELETE CASCADE
-);
-
 -- 4. LayoutSettings table
 CREATE TABLE LayoutSettings (
     Id INT IDENTITY(1,1) PRIMARY KEY,

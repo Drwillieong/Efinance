@@ -9,8 +9,8 @@ public class LoginForm : Form
     readonly TextBox pass = new() { Font = Theme.F(11), UseSystemPasswordChar = true };
     readonly Label error = new()
     {
-        ForeColor = Color.Firebrick,
-        BackColor = Color.FromArgb(253, 236, 236),
+        ForeColor = Theme.Danger,
+        BackColor = Theme.DangerSoft,
         Font = Theme.F(9.5f),
         Dock = DockStyle.Fill,
         Height = 42,
@@ -22,7 +22,7 @@ public class LoginForm : Form
     readonly Label capsHint = new()
     {
         Text = "Caps Lock is on",
-        ForeColor = Color.DarkOrange,
+        ForeColor = Theme.Warning,
         Font = Theme.F(9),
         AutoSize = true,
         Visible = false,
@@ -105,7 +105,7 @@ public class LoginForm : Form
         Add(Caption("Password", 20)); Add(new Field(pass, toggle));
         Add(capsHint);
         Add(error);
-        login.Dock = DockStyle.Fill; login.Height = 50; login.Margin = new Padding(0, 28, 0, 0);
+        login.Dock = DockStyle.Fill; login.Height = 52; login.Margin = new Padding(0, 28, 0, 0);
         Add(login);
         pane.Controls.Add(form);
 
@@ -142,8 +142,9 @@ public class LoginForm : Form
             }
             catch (Exception ex)
             {
-                ShowError("Sign-in failed. See error details.");
-                MessageBox.Show(this, ex.ToString(), "Login error details", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                // Technical details go to the debug log, not in front of a kiosk user.
+                System.Diagnostics.Debug.WriteLine(ex);
+                ShowError("Sign-in failed. Please check the connection and try again, or contact your administrator.");
             }
             finally
             {
@@ -182,7 +183,7 @@ public class LoginForm : Form
         public Field(TextBox tb, Control? trailing = null)
         {
             box = tb; this.trailing = trailing;
-            DoubleBuffered = true; Height = 50; Dock = DockStyle.Fill; Margin = new Padding(0);
+            DoubleBuffered = true; Height = 52; Dock = DockStyle.Fill; Margin = new Padding(0);
             Padding = new Padding(14, 0, 4, 0); BackColor = Theme.Background; Cursor = Cursors.IBeam;
             tb.BorderStyle = BorderStyle.None; tb.BackColor = Theme.Background;
             Controls.Add(tb);

@@ -1,4 +1,3 @@
-using Microsoft.EntityFrameworkCore;
 namespace TsukidenFinancePortal.Models;
 
 public class User
@@ -31,14 +30,10 @@ public class AppResource
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 }
 
-public class UserFavorite { public int UserId { get; set; } public int AppId { get; set; } }
-
-/// <summary>Admin layout per section: Apps | Folders | Files | DesktopApps.</summary>
-public class LayoutSetting
+/// <summary>Built in employee views. These are supplied by the portal and are not admin managed.</summary>
+public class ResourceViewPreset
 {
-    public int Id { get; set; }
-    public string Section { get; set; } = "Apps";
-    public string Mode { get; set; } = "Grid";      // Grid | Card | Table | Spotlight
+    public string Mode { get; set; } = "Card";
     public int Columns { get; set; } = 5;
     public string Density { get; set; } = "Comfortable"; // Compact | Comfortable | Spacious
     public int TileSize { get; set; } = 150;
@@ -47,4 +42,7 @@ public class LayoutSetting
     public bool ShowImage { get; set; } = true;
     public bool ShowCategory { get; set; } = true;
     public string SortBy { get; set; } = "DisplayOrder"; // DisplayOrder | Name | Newest
+
+    public static ResourceViewPreset Cards => new() { Mode = "Card", Columns = 4, TileSize = 200, Spacing = 12, ShowDescription = true };
+    public static ResourceViewPreset Table => new() { Mode = "Table", Columns = 1, TileSize = 150, Spacing = 8, ShowDescription = true };
 }

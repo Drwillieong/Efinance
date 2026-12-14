@@ -78,28 +78,16 @@ public class ResourceService(IDbContextFactory<PortalDbContext> f, Session sessi
     // Network shares that are always approved for desktop apps. Add more here if needed.
     static readonly string[] CompanyShares = [@"\\192.168.0.66\System"];
     public static readonly string[] Types = ["Link", "DesktopApp", "File", "Folder"];
-    public static string TypeFor(string section) => section switch { "Apps" => "Link", "Folders" => "Folder", "Files" => "File", "DesktopApps" => "DesktopApp", _ => "Link" };
 
-    public async Task<List<AppResource>> GetAsync(string? type, string? search = null, bool activeOnly = true, int? favoritesOf = null)
+    public async Task<List<AppResource>> GetAsync(string? type, string? search = null, bool activeOnly = true)
     {
         await using var db = await f.CreateDbContextAsync();
         var q = db.Apps.AsNoTracking().AsQueryable();
         if (activeOnly) q = q.Where(a => a.IsActive);
         if (type != null) q = q.Where(a => a.ResourceType == type);
-        if (favoritesOf != null) q = q.Where(a => db.UserFavorites.Any(x => x.UserId == favoritesOf && x.AppId == a.AppId));
         if (!string.IsNullOrWhiteSpace(search)) q = q.Where(a => a.Name.Contains(search) || a.Description!.Contains(search) || a.Category.Contains(search));
         return await q.OrderBy(a => a.DisplayOrder).ThenBy(a => a.Name).ToListAsync();
     }
-    public async Task<HashSet<int>> FavoriteIdsAsync(int userId)
-    { await using var db = await f.CreateDbContextAsync(); return (await db.UserFavorites.Where(x => x.UserId == userId).Select(x => x.AppId).ToListAsync()).ToHashSet(); }
-    public async Task ToggleFavoriteAsync(int userId, int appId)
-    {
-        await using var db = await f.CreateDbContextAsync();
-        var fav = await db.UserFavorites.FindAsync(userId, appId);
-        if (fav == null) db.UserFavorites.Add(new UserFavorite { UserId = userId, AppId = appId }); else db.UserFavorites.Remove(fav);
-        await db.SaveChangesAsync();
-    }
-
     // ---- validation + safe launch ----
     public string? Validate(AppResource r)
     {
@@ -190,9 +178,4 @@ public class ResourceService(IDbContextFactory<PortalDbContext> f, Session sessi
         return err;
     }
 
-    // ---- layouts ----
-    public async Task<Dictionary<string, LayoutSetting>> GetLayoutsAsync()
-    { await using var db = await f.CreateDbContextAsync(); return await db.Layouts.AsNoTracking().ToDictionaryAsync(l => l.Section); }
-    public async Task SaveLayoutAsync(LayoutSetting l)
-    { RequireAdmin(); await using var db = await f.CreateDbContextAsync(); db.Layouts.Update(l); await db.SaveChangesAsync(); }
 }

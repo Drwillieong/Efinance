@@ -7,8 +7,6 @@ public class PortalDbContext(DbContextOptions<PortalDbContext> o) : DbContext(o)
 {
     public DbSet<User> Users => Set<User>();
     public DbSet<AppResource> Apps => Set<AppResource>();
-    public DbSet<UserFavorite> UserFavorites => Set<UserFavorite>();
-    public DbSet<LayoutSetting> Layouts => Set<LayoutSetting>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -34,25 +32,11 @@ public class PortalDbContext(DbContextOptions<PortalDbContext> o) : DbContext(o)
             e.HasIndex(x => new { x.ResourceType, x.Path }).IsUnique();
             e.HasIndex(x => new { x.ResourceType, x.IsActive, x.DisplayOrder });
         });
-        b.Entity<UserFavorite>(e => {
-            e.HasKey(x => new { x.UserId, x.AppId });
-            e.HasOne<User>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
-            e.HasOne<AppResource>().WithMany().HasForeignKey(x => x.AppId).OnDelete(DeleteBehavior.Cascade);
-        });
-        b.Entity<LayoutSetting>(e => e.HasIndex(x => x.Section).IsUnique());
     }
 
     public static async Task SeedAsync(PortalDbContext db)
     {
         await db.Database.EnsureCreatedAsync();
-        if (!await db.Layouts.AnyAsync())
-        {
-            db.Layouts.AddRange(
-                new LayoutSetting { Section = "Apps", Mode = "Grid" },
-                new LayoutSetting { Section = "Folders", Mode = "Card", TileSize = 260 },
-                new LayoutSetting { Section = "Files", Mode = "Table" },
-                new LayoutSetting { Section = "DesktopApps", Mode = "Spotlight" });
-        }
         if (!await db.Users.AnyAsync())
         {
             // Initial admin; change the password immediately after first login.
