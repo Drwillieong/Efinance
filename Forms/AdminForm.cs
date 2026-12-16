@@ -29,14 +29,18 @@ public class AdminForm : Form
         pages["User Management"] = ("Manage employee and administrator access.", ShowUsers);
         pages["Resource Management"] = ("Organize the resources employees use.", ShowResources);
 
-        // ================= SIDEBAR (brand + navigation only) =================
-        var side = new Panel { Dock = DockStyle.Left, Width = 232, BackColor = Theme.SoftGreen };
-        var brand = new Panel { Dock = DockStyle.Top, Height = 112, BackColor = Theme.LightGreen };
-        brand.Controls.Add(new Label { Text = "TSUKIDEN", Font = Theme.F(18, FontStyle.Bold), ForeColor = Theme.Dark, AutoSize = true, Location = new Point(20, 17) });
-        brand.Controls.Add(new Label { Text = "FINANCE ADMINISTRATION", Font = Theme.F(8, FontStyle.Bold), ForeColor = Theme.Secondary, AutoSize = true, Location = new Point(22, 50) });
-        brand.Controls.Add(new Panel { BackColor = Theme.Primary, Size = new Size(52, 4), Location = new Point(22, 78) });
+        // ================= SIDEBAR (white, so the logo blends in) =================
+        var side = new Panel { Dock = DockStyle.Left, Width = 232, BackColor = Theme.Surface };
+        var brand = new Panel { Dock = DockStyle.Top, Height = 112, BackColor = Theme.Surface };
+        brand.Controls.Add(new PictureBox
+        {
+            Image = PortalBranding.Logo, SizeMode = PictureBoxSizeMode.Zoom,
+            Location = new Point(20, 12), Size = new Size(190, 64)
+        });
+        brand.Controls.Add(new Label { Text = "ADMINISTRATION", Font = Theme.F(8, FontStyle.Bold), ForeColor = Theme.Secondary, AutoSize = true, Location = new Point(22, 84) });
+        brand.Controls.Add(new Panel { Dock = DockStyle.Bottom, Height = 1, BackColor = Theme.Border });
 
-        var menu = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown, WrapContents = false, Padding = new Padding(0, 16, 0, 0), BackColor = Theme.SoftGreen };
+        var menu = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown, WrapContents = false, Padding = new Padding(0, 16, 0, 0), BackColor = Theme.Surface };
         menu.Controls.Add(new Label { Text = "MANAGE", Font = Theme.F(8, FontStyle.Bold), ForeColor = Theme.Muted, AutoSize = true, Margin = new Padding(22, 0, 0, 8) });
         var items = new (string key, string glyph)[] { ("Overview", "\uE80F"), ("User Management", "\uE716"), ("Resource Management", "\uE71D") };
         foreach (var (key, glyph) in items)
@@ -49,9 +53,10 @@ public class AdminForm : Form
         var footer = new Label
         {
             Text = "Tsukiden Finance Portal", Dock = DockStyle.Bottom, Height = 44, TextAlign = ContentAlignment.MiddleLeft,
-            Padding = new Padding(22, 0, 0, 0), Font = Theme.F(8.5f), ForeColor = Theme.Muted, BackColor = Theme.SoftGreen
+            Padding = new Padding(22, 0, 0, 0), Font = Theme.F(8.5f), ForeColor = Theme.Muted, BackColor = Theme.Surface
         };
         side.Controls.Add(menu); side.Controls.Add(footer); side.Controls.Add(brand);
+        side.Controls.Add(new Panel { Dock = DockStyle.Right, Width = 1, BackColor = Theme.Border });
 
         // ================= HEADER (title left, user + sign out right) =================
         var shell = new Panel { Dock = DockStyle.Fill, BackColor = Theme.Background };
@@ -334,7 +339,7 @@ public class AdminForm : Form
         public AdminNavItem()
         {
             FlatStyle = FlatStyle.Flat; FlatAppearance.BorderSize = 0;
-            Size = new Size(232, 52); Margin = new Padding(0); Cursor = Cursors.Hand;
+            Size = new Size(231, 52); Margin = new Padding(0); Cursor = Cursors.Hand;
             SetStyle(ControlStyles.Selectable, false);
             MouseEnter += (_, _) => { hover = true; Invalidate(); };
             MouseLeave += (_, _) => { hover = false; Invalidate(); };
@@ -342,7 +347,7 @@ public class AdminForm : Form
 
         protected override void OnPaint(PaintEventArgs e)
         {
-            e.Graphics.Clear(Active || hover ? Theme.LightGreen : Theme.SoftGreen);
+            e.Graphics.Clear(Active ? Theme.LightGreen : hover ? Theme.SoftGreen : Theme.Surface);
             if (Active) { using var bar = new SolidBrush(Theme.Primary); e.Graphics.FillRectangle(bar, 0, 0, 4, Height); }
             var fore = Active ? Theme.Dark : Theme.Text;
             TextRenderer.DrawText(e.Graphics, Glyph, IconFont, new Rectangle(20, 0, 30, Height), Active ? Theme.Primary : fore, TextFormatFlags.VerticalCenter | TextFormatFlags.Left);
@@ -388,4 +393,3 @@ public static class FieldsDialog
         return f.ShowDialog() == DialogResult.OK ? boxes.Select(b => b.Text).ToArray() : null;
     }
 }
-

@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.ComponentModel;
 using System.Data;
+using System.Runtime.InteropServices;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using TsukidenFinancePortal.Data;
@@ -101,6 +102,9 @@ public class PortalOptions
 
 public class ResourceService(IDbContextFactory<PortalDbContext> f, Session session, PortalOptions opt)
 {
+    [DllImport("user32.dll")]
+    static extern bool IsWindowVisible(IntPtr hWnd);
+
     public static readonly string[] Types = ["Link", "DesktopApp", "File", "Folder"];
 
     public async Task<List<AppResource>> GetAsync(string? type, string? search = null, bool activeOnly = true)
@@ -206,7 +210,23 @@ public class ResourceService(IDbContextFactory<PortalDbContext> f, Session sessi
                     // This affects only this child process and any children it starts.
                     // Direct process creation above avoids the ShellExecute zone prompt.
                     startInfo.Environment["SEE_MASK_NOZONECHECKS"] = "1";
-                    Process.Start(startInfo);
+                    using (var process = Process.Start(startInfo))
+                    {
+                        if (process is null)
+                            return "Windows could not start the application.";
+
+                        // Process.Start returns before the application has created its window.
+                        // Keep the portal's loading overlay active until that window is visible.
+                        while (true)
+                        {
+                            process.Refresh();
+                            var window = process.MainWindowHandle;
+                            if (window != IntPtr.Zero && IsWindowVisible(window)) break;
+                            if (process.HasExited)
+                                return "The application closed before its window appeared.";
+                            Thread.Sleep(50);
+                        }
+                    }
                     break;
                 case "File":
                     if (!File.Exists(r.Path)) return "The file could not be found or accessed. Check that the location is available and that you have permission to open it.";

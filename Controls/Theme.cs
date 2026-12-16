@@ -5,15 +5,15 @@ namespace TsukidenFinancePortal.Controls;
 public static class Theme
 {
     // ---- palette ----
-    public static readonly Color Primary = ColorTranslator.FromHtml("#76B947"), Dark = ColorTranslator.FromHtml("#5A9638"),
-        Secondary = ColorTranslator.FromHtml("#659F3D"), Background = ColorTranslator.FromHtml("#F6F8F5"), Surface = Color.White,
-        Border = ColorTranslator.FromHtml("#E1E9DE"), Text = ColorTranslator.FromHtml("#26332A"),
-        Muted = ColorTranslator.FromHtml("#738074"), Accent = ColorTranslator.FromHtml("#5A9638"),
-        LightGreen = ColorTranslator.FromHtml("#EAF5E3"), SoftGreen = ColorTranslator.FromHtml("#F3F8EF"),
-        Tint = ColorTranslator.FromHtml("#CFE8BF"),
+       // ---- palette ----
+    public static readonly Color Primary = ColorTranslator.FromHtml("#1A5C35"), Dark = ColorTranslator.FromHtml("#12432A"),
+        Secondary = ColorTranslator.FromHtml("#237045"), Background = ColorTranslator.FromHtml("#F5F8F6"), Surface = Color.White,
+        Border = ColorTranslator.FromHtml("#DDE7E0"), Text = ColorTranslator.FromHtml("#22302A"),
+        Muted = ColorTranslator.FromHtml("#6B7A71"), Accent = ColorTranslator.FromHtml("#237045"),
+        LightGreen = ColorTranslator.FromHtml("#E3F0E8"), SoftGreen = ColorTranslator.FromHtml("#F0F7F3"),
+        Tint = ColorTranslator.FromHtml("#C2DECD"),
         Danger = ColorTranslator.FromHtml("#C0392B"), DangerSoft = ColorTranslator.FromHtml("#FDECEA"),
         Warning = ColorTranslator.FromHtml("#B9770E"), Disabled = ColorTranslator.FromHtml("#B8C2B9");
-
     // ---- spacing scale (use instead of magic numbers) ----
     public const int S1 = 4, S2 = 8, S3 = 12, S4 = 16, S5 = 24, S6 = 32;
     public const int ControlHeight = 44;   // touch-friendly minimum
@@ -29,6 +29,7 @@ public static class Theme
     /// <summary>Window size rules are unchanged from the original application.</summary>
     public static void ConfigurePortalWindow(Form form)
     {
+        form.Icon = PortalBranding.Icon;
         var workingArea = Screen.FromPoint(Cursor.Position).WorkingArea;
         var width = Math.Max(320, Math.Min(1280, workingArea.Width - 40));
         var height = Math.Max(240, Math.Min(820, workingArea.Height - 80));

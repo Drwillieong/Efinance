@@ -2,6 +2,7 @@
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <TargetFramework>net8.0-windows</TargetFramework>
+    <ApplicationIcon>img\Efinance.ico</ApplicationIcon>
     <UseWindowsForms>true</UseWindowsForms>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
@@ -15,6 +16,7 @@
   </ItemGroup>
   <ItemGroup>
     <None Update="appsettings.json" CopyToOutputDirectory="PreserveNewest" />
-    <None Update="img\ePORTAL Tsukiden Logo.png" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="img\Efinance.png" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="img\Efinance.ico" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

@@ -7,7 +7,6 @@ namespace TsukidenFinancePortal.Forms;
 
 public class EmployeeForm : Form
 {
-    // Only local helpers; every Theme.* member used here already exists in your project.
     static readonly Color Line = Color.FromArgb(226, 230, 228);
     static readonly Font IconFont = new("Segoe MDL2 Assets", 12f);
 
@@ -15,19 +14,24 @@ public class EmployeeForm : Form
     readonly ResourceBrowser browser = new() { Dock = DockStyle.Fill };
     readonly TextBox search = new()
     {
-        Font = Theme.F(10.5f),
-        PlaceholderText = "Search apps and files...",
-        BorderStyle = BorderStyle.None,
-        Dock = DockStyle.Fill,
-        BackColor = Theme.Surface
+        Font = Theme.F(10.5f), PlaceholderText = "Search apps and files (Ctrl+F)",
+        BorderStyle = BorderStyle.None, Dock = DockStyle.Fill, BackColor = Theme.Surface
     };
+    readonly Button clearSearch = new()
+    {
+        Text = "\uE711", Font = new Font("Segoe MDL2 Assets", 9f), FlatStyle = FlatStyle.Flat,
+        Size = new Size(30, 30), ForeColor = Theme.Muted, BackColor = Theme.Surface,
+        Cursor = Cursors.Hand, Visible = false, AccessibleName = "Clear search"
+    };
+    readonly Label noResults = new() { Dock = DockStyle.Fill, Visible = false, TextAlign = ContentAlignment.MiddleCenter, Font = Theme.F(11), ForeColor = Theme.Muted };
     readonly Dictionary<string, NavItem> nav = [];
     readonly Button cardsView = MakeSegment("Cards");
     readonly Button tableView = MakeSegment("Table");
     readonly System.Windows.Forms.Timer debounce = new() { Interval = 250 };
     readonly LoadingOverlay loading = new() { Dock = DockStyle.Fill, Visible = false };
+    readonly DoubleClickTracker clicks = new();
     string current = "Apps"; string viewMode = "Card";
-    int loadId, loadingOperations;
+    int loadId, loadingOperations, openedDouble;
     readonly Label pageTitle = new() { AutoSize = false, Height = 36, Font = Theme.F(19, FontStyle.Bold), ForeColor = Theme.Text, Dock = DockStyle.Top };
     readonly Label pageHint = new() { AutoSize = false, Height = 24, Font = Theme.F(9.5f), ForeColor = Theme.Muted, Dock = DockStyle.Top };
 
@@ -35,43 +39,31 @@ public class EmployeeForm : Form
     {
         res = sp.GetRequiredService<ResourceService>(); auth = sp.GetRequiredService<AuthService>(); session = sp.GetRequiredService<Session>();
         Text = "eFinance | Tsukiden Employee Portal"; Theme.ConfigurePortalWindow(this); BackColor = Theme.Background;
+        MinimumSize = new Size(1040, 640);
         var fullName = session.Current!.FullName;
 
-        // ================= LEFT SIDEBAR (logo + navigation only) =================
-        var brand = new Panel { Dock = DockStyle.Left, Width = 226, BackColor = Theme.LightGreen, Padding = new Padding(14, 22, 14, 16) };
+        // ================= SIDEBAR =================
+        // White sidebar, so the logo's white background blends in
+        var brand = new Panel { Dock = DockStyle.Left, Width = 226, BackColor = Theme.Surface };
 
-        var logoBlock = new Panel { Dock = DockStyle.Top, Height = 146 };
-        var logoPath = Path.Combine(AppContext.BaseDirectory, "img", "ePORTAL Tsukiden Logo.png");
-        if (File.Exists(logoPath))
-        {
-            using var logoSource = Image.FromFile(logoPath);
-            logoBlock.Controls.Add(new PictureBox { Image = new Bitmap(logoSource), SizeMode = PictureBoxSizeMode.Zoom, BackColor = Color.White, Size = new Size(198, 92), Location = new Point(0, 0) });
-        }
-        logoBlock.Controls.Add(new Label { Text = "eFINANCE PORTAL", Font = Theme.F(8.5f, FontStyle.Bold), ForeColor = Theme.Secondary, AutoSize = true, Location = new Point(1, 106) });
-        logoBlock.Controls.Add(new Panel { BackColor = Theme.Primary, Size = new Size(52, 4), Location = new Point(0, 130) });
+        var logoBlock = new Panel { Dock = DockStyle.Top, Height = 104, BackColor = Theme.Surface, Padding = new Padding(20, 18, 20, 14) };
+        logoBlock.Controls.Add(new PictureBox { Image = PortalBranding.Logo, SizeMode = PictureBoxSizeMode.Zoom, Dock = DockStyle.Fill });
+        logoBlock.Controls.Add(new Panel { Dock = DockStyle.Bottom, Height = 1, BackColor = Line });
 
-        var navFlow = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown, WrapContents = false, BackColor = Theme.LightGreen, Padding = new Padding(0, 6, 0, 0) };
+        var navFlow = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown, WrapContents = false, BackColor = Theme.Surface, Padding = new Padding(13, 18, 0, 0) };
         navFlow.Controls.Add(new Label { Text = "BROWSE", Font = Theme.F(8, FontStyle.Bold), ForeColor = Theme.Muted, AutoSize = true, Margin = new Padding(4, 0, 0, 8) });
-        var sections = new (string key, string label, string glyph)[]
-        {
-            ("Apps",  "Applications", "\uE71D"),
-            ("Files", "Files",        "\uE8B7")
-        };
-        foreach (var (key, label, glyph) in sections)
+        foreach (var (key, label, glyph) in new[] { ("Apps", "Applications", "\uE71D"), ("Files", "Files", "\uE8B7") })
         {
             var item = new NavItem { Caption = label, Glyph = glyph };
-            item.Click += async (_, _) => { current = key; search.Clear(); await LoadAsync(); };
+            item.Click += async (_, _) => { current = key; search.Clear(); debounce.Stop(); await LoadAsync(); };
             nav[key] = item; navFlow.Controls.Add(item);
         }
 
-        var footer = new Label { Text = "Tsukiden Finance Portal", Dock = DockStyle.Bottom, Height = 30, TextAlign = ContentAlignment.MiddleLeft, Font = Theme.F(8.5f), ForeColor = Theme.Muted, BackColor = Theme.LightGreen };
+        var footer = new Label { Text = "Tsukiden Finance Portal", Dock = DockStyle.Bottom, Height = 46, Padding = new Padding(18, 0, 0, 0), TextAlign = ContentAlignment.MiddleLeft, Font = Theme.F(8.5f), ForeColor = Theme.Muted, BackColor = Theme.Surface };
+        var edge = new Panel { Dock = DockStyle.Right, Width = 1, BackColor = Line };
+        brand.Controls.AddRange([navFlow, footer, logoBlock, edge]);
 
-        // Docking: Fill first, then edge-docked controls (last added is docked first)
-        brand.Controls.Add(navFlow);
-        brand.Controls.Add(footer);
-        brand.Controls.Add(logoBlock);
-
-        // ================= TOP BAR (greeting left, user + sign out right) =================
+        // ================= TOP BAR =================
         var topBar = new Panel { Dock = DockStyle.Top, Height = 66, BackColor = Theme.Surface };
         var first = fullName.Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? fullName;
         var hour = DateTime.Now.Hour;
@@ -89,17 +81,16 @@ public class EmployeeForm : Form
             TextRenderer.DrawText(e.Graphics, Initials(fullName), Theme.F(10, FontStyle.Bold), new Rectangle(0, 0, 40, 40), Color.White,
                 TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
         };
-        var who = new Label { Text = fullName, Font = Theme.F(10, FontStyle.Bold), ForeColor = Theme.Text, AutoSize = false, AutoEllipsis = true, Size = new Size(150, 20), Location = new Point(66, 13), BackColor = Theme.Surface };
-        var dept = new Label { Text = "Finance Department", Font = Theme.F(8.5f), ForeColor = Theme.Muted, AutoSize = false, Size = new Size(150, 18), Location = new Point(66, 34), BackColor = Theme.Surface };
+        var who = new Label { Text = fullName, Font = Theme.F(10, FontStyle.Bold), ForeColor = Theme.Text, AutoEllipsis = true, Size = new Size(150, 20), Location = new Point(66, 13), BackColor = Theme.Surface };
+        var dept = new Label { Text = "Finance Department", Font = Theme.F(8.5f), ForeColor = Theme.Muted, Size = new Size(150, 18), Location = new Point(66, 34), BackColor = Theme.Surface };
         var logout = Theme.MakeButton("Sign out", false);
-        logout.AutoSize = false; logout.Size = new Size(108, 38); logout.Location = new Point(364 - 24 - 108, 14); logout.Cursor = Cursors.Hand;
+        logout.AutoSize = false; logout.Size = new Size(108, 38); logout.Location = new Point(232, 14); logout.Cursor = Cursors.Hand;
         logout.Click += (_, _) => { auth.Logout(); Close(); };
         userHost.Controls.AddRange([avatar, who, dept, logout]);
         topBar.Controls.Add(userHost);
 
-        // ================= PAGE HEADER (title left, search + view toggle right) =================
+        // ================= PAGE HEADER =================
         var pageHeader = new Panel { Dock = DockStyle.Top, Height = 76, BackColor = Theme.Background };
-
         var titleBlock = new Panel { Dock = DockStyle.Fill, BackColor = Theme.Background, Padding = new Padding(0, 4, 0, 0) };
         titleBlock.Controls.Add(pageHint); titleBlock.Controls.Add(pageTitle);
 
@@ -109,7 +100,6 @@ public class EmployeeForm : Form
             FlowDirection = FlowDirection.RightToLeft, WrapContents = false, BackColor = Theme.Background, Padding = new Padding(0, 4, 0, 0)
         };
 
-        // Segmented Cards | Table toggle
         var segment = new TableLayoutPanel { Size = new Size(168, 42), ColumnCount = 2, RowCount = 1, Padding = new Padding(3), BackColor = Theme.Surface, Margin = new Padding(0) };
         segment.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50)); segment.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
         segment.Controls.Add(cardsView, 0, 0); segment.Controls.Add(tableView, 1, 0);
@@ -117,93 +107,108 @@ public class EmployeeForm : Form
         cardsView.Click += async (_, _) => { viewMode = "Card"; await LoadAsync(); };
         tableView.Click += async (_, _) => { viewMode = "Table"; await LoadAsync(); };
 
-        // Search field with icon + focus ring
-        var searchBox = new Panel { Width = 270, Height = 42, BackColor = Theme.Surface, Padding = new Padding(38, 12, 12, 0), Margin = new Padding(0, 0, 12, 0), Cursor = Cursors.IBeam };
-        searchBox.Controls.Add(search);
-        searchBox.Controls.Add(new Label { Text = "\uE721", Font = IconFont, ForeColor = Theme.Muted, AutoSize = true, Location = new Point(13, 12), BackColor = Color.Transparent });
+        // Rounded search box with clear (X) button
+        var searchBox = new Panel { Width = 320, Height = 42, BackColor = Theme.Background, Padding = new Padding(40, 11, 44, 0), Margin = new Padding(0, 0, 12, 0), Cursor = Cursors.IBeam };
+        var searchIcon = new Label { Text = "\uE721", Font = IconFont, ForeColor = Theme.Muted, BackColor = Theme.Surface, AutoSize = true, Location = new Point(14, 13) };
+        clearSearch.FlatAppearance.BorderSize = 0;
+        clearSearch.FlatAppearance.MouseOverBackColor = Theme.SoftGreen;
+        clearSearch.Location = new Point(282, 6);
+        clearSearch.Click += async (_, _) => await ClearSearchAsync();
+        var tips = new ToolTip();
+        tips.SetToolTip(clearSearch, "Clear search (Esc)");
+        searchBox.Controls.AddRange([search, searchIcon, clearSearch]);
         searchBox.Paint += (_, e) =>
         {
+            e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+            using var path = Rounded(new Rectangle(1, 1, searchBox.Width - 3, searchBox.Height - 3), 16);
+            using var fill = new SolidBrush(Theme.Surface);
             using var pen = new Pen(search.Focused ? Theme.Primary : Line, search.Focused ? 2 : 1);
-            e.Graphics.DrawRectangle(pen, 0, 0, searchBox.Width - 1, searchBox.Height - 1);
+            e.Graphics.FillPath(fill, path);
+            e.Graphics.DrawPath(pen, path);
         };
         searchBox.Click += (_, _) => search.Focus();
+        searchIcon.Click += (_, _) => search.Focus();
         search.Enter += (_, _) => searchBox.Invalidate();
         search.Leave += (_, _) => searchBox.Invalidate();
 
-        // Debounced search so we don't hit the service on every keystroke
         debounce.Tick += async (_, _) => { debounce.Stop(); await LoadAsync(); };
-        search.TextChanged += (_, _) => { debounce.Stop(); debounce.Start(); };
-        FormClosed += (_, _) => debounce.Dispose();
+        search.TextChanged += (_, _) => { clearSearch.Visible = search.TextLength > 0; debounce.Stop(); debounce.Start(); };
 
-        headerActions.Controls.Add(segment);     // RightToLeft: first added = far right
+        headerActions.Controls.Add(segment);
         headerActions.Controls.Add(searchBox);
-        pageHeader.Controls.Add(titleBlock);     // Fill first...
-        pageHeader.Controls.Add(headerActions);  // ...edge-docked after
+        pageHeader.Controls.Add(titleBlock);
+        pageHeader.Controls.Add(headerActions);
 
         // ================= WORKSPACE =================
         var workspace = new Panel { Dock = DockStyle.Fill, Padding = new Padding(26, 20, 26, 18), BackColor = Theme.Background };
         var resourceHost = new Panel { Dock = DockStyle.Fill, BackColor = Theme.Background };
-        resourceHost.Controls.Add(browser);
-        resourceHost.Controls.Add(loading);
+        resourceHost.Controls.AddRange([browser, noResults, loading]);
         var spacer = new Panel { Dock = DockStyle.Top, Height = 14, BackColor = Theme.Background };
-        workspace.Controls.Add(resourceHost);
-        workspace.Controls.Add(spacer);
-        workspace.Controls.Add(pageHeader);
+        workspace.Controls.AddRange([resourceHost, spacer, pageHeader]);
 
         var main = new Panel { Dock = DockStyle.Fill, BackColor = Theme.Background };
-        var accent = new Panel { Dock = DockStyle.Top, Height = 3, BackColor = Theme.Primary };
         var divider = new Panel { Dock = DockStyle.Top, Height = 1, BackColor = Line };
-        main.Controls.Add(workspace);
-        main.Controls.Add(divider);
-        main.Controls.Add(topBar);
-        main.Controls.Add(accent);
-
+        main.Controls.AddRange([workspace, divider, topBar]);
         Controls.Add(main);
         Controls.Add(brand);
 
-        // ================= Events (unchanged behaviour) =================
-        browser.OpenRequested += async r => await OpenResourceAsync(r);
+        // ================= EVENTS =================
+        Application.AddMessageFilter(clicks);
+        FormClosed += (_, _) => { Application.RemoveMessageFilter(clicks); debounce.Dispose(); tips.Dispose(); };
+        browser.OpenRequested += async r => await OpenOnDoubleClickAsync(r);
         browser.SizeOf = r => r.ResourceType == "File" && File.Exists(r.Path) ? $"{new FileInfo(r.Path).Length / 1024.0:N0} KB" : "";
         Shown += async (_, _) => await LoadAsync();
     }
 
     async Task LoadAsync()
     {
-        var id = ++loadId; // ignore stale results if the user types/clicks quickly
+        var id = ++loadId;
         BeginLoading();
-
-        foreach (var (k, n) in nav) { n.Active = k == current; n.Invalidate(); }
-        SetSegment(cardsView, viewMode == "Card");
-        SetSegment(tableView, viewMode == "Table");
-        pageTitle.Text = current switch { "Apps" => "Applications", "Files" => "Files & Folders", _ => current };
-
-        List<AppResource> all;
         try
         {
-            all = await res.GetAsync(null, search.Text);
-        }
-        catch
-        {
-            EndLoading();
-            throw;
-        }
-        if (id != loadId)
-        {
-            EndLoading();
-            return;
-        }
+            foreach (var (k, n) in nav) { n.Active = k == current; n.Invalidate(); }
+            SetSegment(cardsView, viewMode == "Card");
+            SetSegment(tableView, viewMode == "Table");
+            pageTitle.Text = current == "Files" ? "Files & Folders" : "Applications";
 
-        var items = current switch
+            var all = await res.GetAsync(null, search.Text);
+            if (id != loadId) return; // a newer search or click replaced this one
+
+            var items = current == "Files"
+                ? all.Where(a => a.ResourceType is "File" or "Folder").ToList()
+                : all.Where(a => a.ResourceType is "Link" or "DesktopApp").ToList();
+            var noun = current == "Files" ? "item" : "app";
+            var searching = !string.IsNullOrWhiteSpace(search.Text);
+            pageHint.Text = searching
+                ? $"{items.Count} result{(items.Count == 1 ? "" : "s")} for “{search.Text.Trim()}”"
+                : $"{items.Count} {noun}{(items.Count == 1 ? "" : "s")} available · Double-click to open";
+
+            browser.Visible = items.Count > 0;
+            noResults.Visible = items.Count == 0;
+            noResults.Text = searching ? "No matches. Press Esc to clear the search." : "Nothing here yet.";
+            browser.Render(items, viewMode == "Table" ? ResourceViewPreset.Table : ResourceViewPreset.Cards);
+        }
+        finally
         {
-            "Files" => all.Where(a => a.ResourceType is "File" or "Folder").ToList(),
-            _ => all.Where(a => a.ResourceType is "Link" or "DesktopApp").ToList()
-        };
-        var noun = current == "Files" ? "item" : "app";
-        pageHint.Text = string.IsNullOrWhiteSpace(search.Text)
-            ? $"{items.Count} {noun}{(items.Count == 1 ? "" : "s")} available · Select one to open it"
-            : $"{items.Count} result{(items.Count == 1 ? "" : "s")} for “{search.Text.Trim()}”";
-        browser.Render(items, viewMode == "Table" ? ResourceViewPreset.Table : ResourceViewPreset.Cards);
-        EndLoading();
+            EndLoading();
+        }
+    }
+
+    // Opens only on a double-click (or the keyboard), even if the browser reports a single click.
+    async Task OpenOnDoubleClickAsync(AppResource resource)
+    {
+        if (!clicks.FromKeyboard)
+        {
+            if (!clicks.LastWasDouble)
+            {
+                var before = clicks.Doubles;
+                await Task.Delay(SystemInformation.DoubleClickTime);
+                if (clicks.Doubles == before) return; // single click only
+            }
+            if (clicks.Doubles == openedDouble) return; // already opened
+            openedDouble = clicks.Doubles;
+        }
+        await OpenResourceAsync(resource);
     }
 
     async Task OpenResourceAsync(AppResource resource)
@@ -219,6 +224,21 @@ public class EmployeeForm : Form
         {
             EndLoading();
         }
+    }
+
+    async Task ClearSearchAsync()
+    {
+        search.Clear();
+        debounce.Stop(); // reload now
+        search.Focus();
+        await LoadAsync();
+    }
+
+    protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
+    {
+        if (keyData == (Keys.Control | Keys.F)) { search.Focus(); search.SelectAll(); return true; }
+        if (keyData == Keys.Escape && search.TextLength > 0) { _ = ClearSearchAsync(); return true; }
+        return base.ProcessCmdKey(ref msg, keyData);
     }
 
     void BeginLoading()
@@ -241,6 +261,15 @@ public class EmployeeForm : Form
         return parts.Length switch { 0 => "?", 1 => parts[0][..1].ToUpper(), _ => $"{parts[0][0]}{parts[^1][0]}".ToUpper() };
     }
 
+    static GraphicsPath Rounded(Rectangle r, int d)
+    {
+        var path = new GraphicsPath();
+        path.AddArc(r.X, r.Y, d, d, 180, 90); path.AddArc(r.Right - d, r.Y, d, d, 270, 90);
+        path.AddArc(r.Right - d, r.Bottom - d, d, d, 0, 90); path.AddArc(r.X, r.Bottom - d, d, d, 90, 90);
+        path.CloseFigure();
+        return path;
+    }
+
     static Button MakeSegment(string text)
     {
         var b = new Button { Text = text, Dock = DockStyle.Fill, FlatStyle = FlatStyle.Flat, Font = Theme.F(9.5f), Cursor = Cursors.Hand, Margin = new Padding(0) };
@@ -255,6 +284,32 @@ public class EmployeeForm : Form
         b.FlatAppearance.MouseOverBackColor = active ? Theme.Primary : Theme.SoftGreen;
     }
 
+    /// <summary>Watches mouse and key input to tell single clicks from double-clicks.</summary>
+    sealed class DoubleClickTracker : IMessageFilter
+    {
+        long lastTime; IntPtr lastHandle; Point lastPoint;
+        public int Doubles { get; private set; }
+        public bool LastWasDouble { get; private set; }
+        public bool FromKeyboard { get; private set; }
+
+        public bool PreFilterMessage(ref Message m)
+        {
+            if (m.Msg == 0x100) FromKeyboard = (Keys)(int)m.WParam is Keys.Enter or Keys.Space; // WM_KEYDOWN
+            if (m.Msg is 0x201 or 0x203) // left button down / double-click
+            {
+                FromKeyboard = false;
+                var now = Environment.TickCount64;
+                var point = Cursor.Position;
+                var size = SystemInformation.DoubleClickSize;
+                LastWasDouble = m.HWnd == lastHandle && now - lastTime <= SystemInformation.DoubleClickTime
+                    && Math.Abs(point.X - lastPoint.X) <= size.Width && Math.Abs(point.Y - lastPoint.Y) <= size.Height;
+                if (LastWasDouble) Doubles++;
+                lastTime = LastWasDouble ? 0 : now; lastHandle = m.HWnd; lastPoint = point;
+            }
+            return false; // never block the message
+        }
+    }
+
     sealed class LoadingOverlay : Panel
     {
         readonly System.Windows.Forms.Timer animation = new() { Interval = 30 };
@@ -265,23 +320,17 @@ public class EmployeeForm : Form
             BackColor = Theme.Background;
             SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer, true);
             animation.Tick += (_, _) => { angle = (angle + 8) % 360; Invalidate(); };
-            VisibleChanged += (_, _) =>
-            {
-                if (Visible) animation.Start();
-                else animation.Stop();
-            };
+            VisibleChanged += (_, _) => { if (Visible) animation.Start(); else animation.Stop(); };
         }
 
         protected override void OnPaint(PaintEventArgs e)
         {
             base.OnPaint(e);
             e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
-            const int diameter = 38;
-            var ring = new Rectangle((Width - diameter) / 2, (Height - diameter) / 2 - 18, diameter, diameter);
+            var ring = new Rectangle((Width - 38) / 2, (Height - 38) / 2 - 18, 38, 38);
             using (var track = new Pen(Theme.SoftGreen, 4)) e.Graphics.DrawEllipse(track, ring);
             using (var arc = new Pen(Theme.Primary, 4) { StartCap = LineCap.Round, EndCap = LineCap.Round })
                 e.Graphics.DrawArc(arc, ring, angle, 105);
-
             TextRenderer.DrawText(e.Graphics, "Loading...", Theme.F(10), new Rectangle(0, ring.Bottom + 10, Width, 24),
                 Theme.Muted, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
         }
@@ -293,7 +342,7 @@ public class EmployeeForm : Form
         }
     }
 
-    /// <summary>Sidebar navigation row: rounded pill, filled when active, soft highlight on hover.</summary>
+    /// <summary>Sidebar navigation row.</summary>
     sealed class NavItem : Button
     {
         bool hover;
@@ -312,14 +361,10 @@ public class EmployeeForm : Form
 
         protected override void OnPaint(PaintEventArgs e)
         {
-            var g = e.Graphics; g.Clear(Theme.LightGreen); g.SmoothingMode = SmoothingMode.AntiAlias;
+            var g = e.Graphics; g.Clear(Theme.Surface); g.SmoothingMode = SmoothingMode.AntiAlias;
             if (Active || hover)
             {
-                int d = 20; var r = new Rectangle(0, 0, Width - 1, Height - 1);
-                using var path = new GraphicsPath();
-                path.AddArc(r.X, r.Y, d, d, 180, 90); path.AddArc(r.Right - d, r.Y, d, d, 270, 90);
-                path.AddArc(r.Right - d, r.Bottom - d, d, d, 0, 90); path.AddArc(r.X, r.Bottom - d, d, d, 90, 90);
-                path.CloseFigure();
+                using var path = Rounded(new Rectangle(0, 0, Width - 1, Height - 1), 20);
                 using var fill = new SolidBrush(Active ? Theme.Primary : Theme.SoftGreen);
                 g.FillPath(fill, path);
             }
